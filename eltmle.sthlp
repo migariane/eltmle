@@ -1,5 +1,5 @@
 {smcl}
-{right: version 4.0.3  10.May.2026}
+{right: version 4.0.4  19.Dec.2026}
 {...}
 
 {title:Title}

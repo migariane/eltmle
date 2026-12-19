@@ -1,4 +1,4 @@
-*! version 4.0.3  09.May.2026
+*! version 4.0.4  19.Dec.2026 (fix: treat c(os)=="Unix" as macOS for Rosetta)
 *! ELTMLE: Stata module for Ensemble Learning Targeted Maximum Likelihood Estimation
 *! by Miguel Angel Luque-Fernandez [cre,aut]
 *! and Matthew J. Smith [aut]
@@ -456,7 +456,7 @@ end
 // Assumes SLS.R has already been written to disk.
 // ---------------------------------------------------------------------------
 program _eltmle_run_r
-	if "`c(os)'" == "MacOSX" {
+	if inlist("`c(os)'", "MacOSX", "Unix") {   // "Unix": macOS bajo Rosetta
 		local wdir = c(pwd)
 		// Try common R locations on macOS
 		local r_found = 0
