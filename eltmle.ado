@@ -1,4 +1,4 @@
-*! version 4.0.4  19.Dec.2026 (fix: treat c(os)=="Unix" as macOS for Rosetta)
+*! version 4.0.4  22.Dec.2026
 *! ELTMLE: Stata module for Ensemble Learning Targeted Maximum Likelihood Estimation
 *! by Miguel Angel Luque-Fernandez [cre,aut]
 *! and Matthew J. Smith [aut]
@@ -231,6 +231,8 @@ THE SOFTWARE.
 */
 
 * December 2026 (v4.0.4)
+* Stata under Rosetta (Apple Silicon) reports c(os) as "Unix": it is now treated
+* as macOS, so that the native Rscript path is used.
 * Default seed of the cross-validated options is now 1, as documented in the
 * help file. Before, without seed() the fold split changed between runs.
 

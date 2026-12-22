@@ -1,4 +1,4 @@
-*! version 4.0.3  09.May.2026
+*! version 4.0.4  22.Dec.2026
 *! ELTMLE: Stata module for Ensemble Learning Targeted Maximum Likelihood Estimation
 *! by Miguel Angel Luque-Fernandez [cre,aut]
 *! and Matthew J. Smith [aut]
@@ -230,6 +230,12 @@ THE SOFTWARE.
   the trailing " )" to ")" so the bracket abuts the value cleanly.
 */
 
+* December 2026 (v4.0.4)
+* Stata under Rosetta (Apple Silicon) reports c(os) as "Unix": it is now treated
+* as macOS, so that the native Rscript path is used.
+* Default seed of the cross-validated options is now 1, as documented in the
+* help file. Before, without seed() the fold split changed between runs.
+
 
 
 capture program drop eltmle
@@ -287,13 +293,10 @@ program define eltmle
 		global folds = `cvfolds'
 		capture drop foldid
 
-		if "`seed'" != "" {
-			set seed `seed'
-			qui xtile foldid = uniform() , nq(`cvfolds')
-			}
-		else if "`seed'" == "" {
-			qui xtile foldid = uniform() , nq(`cvfolds')
-			}
+		// Default seed is 1, so that the fold split is reproducible
+		if "`seed'" == "" local seed 1
+		set seed `seed'
+		qui xtile foldid = uniform() , nq(`cvfolds')
 
 		//marksample touse
 		global variablelist `varlist'
@@ -456,7 +459,7 @@ end
 // Assumes SLS.R has already been written to disk.
 // ---------------------------------------------------------------------------
 program _eltmle_run_r
-	if "`c(os)'" == "MacOSX" {
+	if inlist("`c(os)'", "MacOSX", "Unix") {   // "Unix": macOS bajo Rosetta
 		local wdir = c(pwd)
 		// Try common R locations on macOS
 		local r_found = 0
