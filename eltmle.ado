@@ -230,6 +230,10 @@ THE SOFTWARE.
   the trailing " )" to ")" so the bracket abuts the value cleanly.
 */
 
+* December 2026 (v4.0.4)
+* Default seed of the cross-validated options is now 1, as documented in the
+* help file. Before, without seed() the fold split changed between runs.
+
 
 
 capture program drop eltmle
@@ -287,13 +291,10 @@ program define eltmle
 		global folds = `cvfolds'
 		capture drop foldid
 
-		if "`seed'" != "" {
-			set seed `seed'
-			qui xtile foldid = uniform() , nq(`cvfolds')
-			}
-		else if "`seed'" == "" {
-			qui xtile foldid = uniform() , nq(`cvfolds')
-			}
+		// Default seed is 1, so that the fold split is reproducible
+		if "`seed'" == "" local seed 1
+		set seed `seed'
+		qui xtile foldid = uniform() , nq(`cvfolds')
 
 		//marksample touse
 		global variablelist `varlist'
