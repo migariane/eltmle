@@ -233,6 +233,11 @@ THE SOFTWARE.
 * December 2026 (v4.0.4)
 * Stata under Rosetta (Apple Silicon) reports c(os) as "Unix": it is now treated
 * as macOS, so that the native Rscript path is used.
+* glsrf libraries (tmleglsrf, cvtmleglsrf) with a continuous outcome: the outcome
+* model now uses a gaussian family, with predictions bounded to [0.0005, 0.9995].
+* Before, the binomial family made the lasso fail and the random forest treat each
+* distinct value as a class, and cvtmleglsrf stopped with an error. Results with a
+* binary outcome, and with the other libraries, do not change.
 * Default seed of the cross-validated options is now 1, as documented in the
 * help file. Before, without seed() the fold split changed between runs.
 
@@ -588,8 +593,21 @@ program _eltmle_write_r_noncv
     qui: file write rcode `"newdata <- rbind(X,X1,X0)"' _newline
     // SMART STRATIFICATION 
     qui: file write rcode `"is_bin_Y <- length(unique(data[,1])) == 2"' _newline
-    qui: file write rcode `"Q <- SuperLearner(Y = as.numeric(data[,1]), X = X, SL.library=SL.library, family = "binomial", newX=newdata, method ="method.NNLS", cvControl = list(V = 10, stratifyCV = is_bin_Y))"' _newline
+    // Outcome family (v4.0.4). With a continuous Y in [0,1], glmnet cannot fit a
+    // binomial model and randomForest takes each distinct value as a class; in
+    // the CV estimators predict() then fails on the missing glmnet fit. The
+    // glsrf libraries therefore use a gaussian family when Y is not binary.
+    // The other libraries keep the (quasi-)binomial fit.
+    if "`learner'" == "glsrf" {
+        qui: file write rcode `"Qfam <- if (is_bin_Y) "binomial" else "gaussian""' _newline
+    }
+    else {
+        qui: file write rcode `"Qfam <- "binomial""' _newline
+    }
+    qui: file write rcode `"Q <- SuperLearner(Y = as.numeric(data[,1]), X = X, SL.library=SL.library, family = Qfam, newX=newdata, method ="method.NNLS", cvControl = list(V = 10, stratifyCV = is_bin_Y))"' _newline
     qui: file write rcode `"Q <- as.data.frame(Q[[4]])"' _newline
+    // A gaussian fit can leave (0,1): bound it before the logit, as tmle does
+    qui: file write rcode `"if (Qfam == "gaussian") Q[] <- lapply(Q, function(q) pmin(pmax(q, 0.0005), 0.9995))"' _newline
     qui: file write rcode `"QAW <- Q[1:n,]"' _newline
     qui: file write rcode `"Q1W <- Q[((n+1):(2*n)),]"' _newline
     qui: file write rcode `"Q0W <- Q[((2*n+1):(3*n)),]"' _newline
@@ -674,12 +692,25 @@ program _eltmle_write_r_cv
     
     // SMART STRATIFICATION 
     qui: file write rcode `"is_bin_Y <- length(unique(tdata[,1])) == 2"' _newline
-    qui: file write rcode `"tset <- SuperLearner(Y = as.numeric(tdata[,1]), X = X, SL.library = SL.library, family = "binomial", method = "method.NNLS", cvControl = list(V = 10, stratifyCV = is_bin_Y))"' _newline
+    // Outcome family (v4.0.4). With a continuous Y in [0,1], glmnet cannot fit a
+    // binomial model and randomForest takes each distinct value as a class; in
+    // the CV estimators predict() then fails on the missing glmnet fit. The
+    // glsrf libraries therefore use a gaussian family when Y is not binary.
+    // The other libraries keep the (quasi-)binomial fit.
+    if "`learner'" == "glsrf" {
+        qui: file write rcode `"Qfam <- if (is_bin_Y) "binomial" else "gaussian""' _newline
+    }
+    else {
+        qui: file write rcode `"Qfam <- "binomial""' _newline
+    }
+    qui: file write rcode `"tset <- SuperLearner(Y = as.numeric(tdata[,1]), X = X, SL.library = SL.library, family = Qfam, method = "method.NNLS", cvControl = list(V = 10, stratifyCV = is_bin_Y))"' _newline
     qui: file write rcode `"g <- SuperLearner(Y = as.numeric(tdata[,2]), X = W, SL.library = SL.library, family = "binomial", method = "method.NNLS", cvControl = list(V = 10, stratifyCV = TRUE))"' _newline
     
     qui: file write rcode `"QAW <- predict(tset, newdata=vdataAa)[[1]]"' _newline
     qui: file write rcode `"Q1W <- predict(tset, newdata=vdataA1)[[1]]"' _newline
     qui: file write rcode `"Q0W <- predict(tset, newdata=vdataA0)[[1]]"' _newline
+    // A gaussian fit can leave (0,1): bound it before the logit, as tmle does
+    qui: file write rcode `"if (Qfam == "gaussian") { bd <- function(q) pmin(pmax(q, 0.0005), 0.9995); QAW <- bd(QAW); Q1W <- bd(Q1W); Q0W <- bd(Q0W) }"' _newline
     qui: file write rcode `"QAWt <- predict(tset)[[1]]"' _newline
     qui: file write rcode `"ps <- predict(g, newdata=vdataAa)[[1]]"' _newline
     qui: file write rcode `"ps[ps<0.025] <- 0.025"' _newline
